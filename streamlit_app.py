@@ -4,6 +4,7 @@ import random
 import os
 import json
 import time
+import html
 
 st.set_page_config(
     page_title="Sorteo App",
@@ -251,6 +252,16 @@ def render_raffle():
             font-size: 3rem;
             text-align: center;
         }
+        .winner-step-label {
+            font-size: 1.4rem;
+            color: #00d4ff;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-align: center;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
         .winner-card {
             background: linear-gradient(135deg, #1f1f1f 0%, #333 100%);
             padding: 40px;
@@ -273,6 +284,64 @@ def render_raffle():
             color: #ffd700;
             margin-top: 10px;
         }
+        .winners-summary-subtitle {
+            text-align: center;
+            color: #00d4ff;
+            font-size: 1.2rem;
+            letter-spacing: 1px;
+            margin-bottom: 24px;
+        }
+        .winners-list-container {
+            max-width: 760px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .winner-list-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2a2a2a 100%);
+            border: 1px solid rgba(0, 212, 255, 0.5);
+            border-radius: 14px;
+            padding: 16px 22px;
+            box-shadow: 0 4px 18px rgba(0, 212, 255, 0.15);
+            animation: fadeInUp 0.4s ease-out both;
+        }
+        .winner-list-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+        }
+        .winner-list-index {
+            background-color: #ff0055;
+            color: white;
+            font-weight: 800;
+            font-size: 1rem;
+            min-width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .winner-list-name {
+            font-size: 1.5rem;
+            color: #ffffff;
+            font-weight: 700;
+            word-break: break-word;
+        }
+        .winner-list-prize {
+            font-size: 1.15rem;
+            color: #ffd700;
+            font-weight: 600;
+            text-align: right;
+            flex-shrink: 0;
+        }
         
         @keyframes pulse {
             0% { transform: scale(1); opacity: 1; }
@@ -282,6 +351,10 @@ def render_raffle():
         @keyframes popIn {
             from { transform: scale(0.5); opacity: 0; }
             to { transform: scale(1); opacity: 1; }
+        }
+        @keyframes fadeInUp {
+            from { transform: translateY(12px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
         }
     </style>
     """, unsafe_allow_html=True)
@@ -316,26 +389,66 @@ def render_raffle():
         for i in range(3, 0, -1):
             container.markdown(f"<div class='countdown'>{i}</div>", unsafe_allow_html=True)
             time.sleep(1)
-        
-        for _ in range(10):
-            container.markdown(f"<div class='text-search'>{random.choice(['BUSCANDO...', 'ALEATORIO...', 'ESCANEO...', 'MEMEZCLANDO...'])}</div>", unsafe_allow_html=True)
-            time.sleep(0.1)
-        
+
+        total_winners = len(results)
+        for idx, res in enumerate(results, start=1):
+            for _ in range(8):
+                search_word = random.choice(['BUSCANDO...', 'ALEATORIO...', 'ESCANEO...', 'MEZCLANDO...'])
+                container.markdown(
+                    f"<div class='winner-step-label'>Ganador {idx} de {total_winners}</div>"
+                    f"<div class='text-search'>{search_word}</div>",
+                    unsafe_allow_html=True
+                )
+                time.sleep(0.08)
+
+            winner_html = html.escape(str(res['winner']))
+            prize_html = html.escape(str(res['prize']))
+            container.markdown(
+                f"<div class='winner-step-label'>🎉 Ganador {idx} de {total_winners} 🎉</div>"
+                f"<div class='winner-card'>"
+                f"<div class='winner-name'>{winner_html}</div>"
+                f"<div class='winner-prize'>🏆 {prize_html}</div>"
+                f"</div>",
+                unsafe_allow_html=True
+            )
+            time.sleep(2.2)
+
         container.empty()
         st.session_state.animation_done = True
-        st.balloons()
+        st.session_state.show_balloons = True
         st.rerun()
 
     else:
+        if st.session_state.pop('show_balloons', False):
+            st.balloons()
+
         st.markdown("<h1 style='text-align: center; color: white;'>🎉 ¡FELICIDADES! 🎉</h1>", unsafe_allow_html=True)
-        
-        for res in st.session_state.current_winners:
-            st.markdown(f"""
-            <div class='winner-card'>
-                <div class='winner-name'>{res['winner']}</div>
-                <div class='winner-prize'>🏆 {res['prize']}</div>
-            </div>
-            """, unsafe_allow_html=True)
+        last_turn = st.session_state.state['winners_history'][-1]['turn'] if st.session_state.state['winners_history'] else ''
+        total_current = len(st.session_state.current_winners)
+        turn_label = f"Turno {last_turn} · " if last_turn else ""
+        st.markdown(
+            f"<div class='winners-summary-subtitle'>{turn_label}Lista de ganadores ({total_current})</div>",
+            unsafe_allow_html=True
+        )
+
+        list_items_html = []
+        for idx, res in enumerate(st.session_state.current_winners, start=1):
+            winner_html = html.escape(str(res['winner']))
+            prize_html = html.escape(str(res['prize']))
+            list_items_html.append(
+                f"<div class='winner-list-item'>"
+                f"<div class='winner-list-left'>"
+                f"<div class='winner-list-index'>#{idx}</div>"
+                f"<div class='winner-list-name'>{winner_html}</div>"
+                f"</div>"
+                f"<div class='winner-list-prize'>🏆 {prize_html}</div>"
+                f"</div>"
+            )
+
+        st.markdown(
+            f"<div class='winners-list-container'>{''.join(list_items_html)}</div>",
+            unsafe_allow_html=True
+        )
         
         st.markdown("<br>", unsafe_allow_html=True)
         col1, col2, col3 = st.columns([1, 1, 1])
